@@ -21,3 +21,8 @@
 __pycache__/
 *.pyc
 /gallery/*.txt
+
+/installer/Sandbox/
+/installer/Payload.cs
+/installer/clean.png
+/installer/upgrade.png

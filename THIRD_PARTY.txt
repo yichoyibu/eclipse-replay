@@ -1,0 +1,25 @@
+Eclipse public Windows edition
+Copyright 2026 Eclipse contributors
+Eclipse code is licensed under GNU GPL version 2. See LICENSE.
+Source and build scripts: https://github.com/yichoyibu/eclipse-replay/tree/v2.2.6
+This program comes without warranty. Third party works retain their own licenses.
+
+OBS Studio 33.0.3 (libobs and plugins), GPLv2
+https://github.com/obsproject/obs-studio/tree/33.0.3
+https://github.com/obsproject/obs-deps
+
+VideoLAN VLC 3.0.24 runtime. See Gallery/VLC/COPYING.txt and AUTHORS.txt.
+https://download.videolan.org/pub/videolan/vlc/3.0.24/
+
+FFmpeg 7.1 essentials from Gyan via imageio-ffmpeg 0.6.0
+https://ffmpeg.org/releases/ffmpeg-7.1.tar.xz
+https://www.gyan.dev/ffmpeg/builds/
+https://github.com/imageio/imageio-ffmpeg/tree/v0.6.0
+
+Signalsmith Audio Stretch and Linear (MIT), Inter (OFL), see included licenses.
+Python 3.12, Tcl/Tk, Pillow, python-vlc and PyInstaller retain their upstream licenses.
+https://www.python.org/downloads/source/
+https://www.tcl.tk/software/tcltk/
+https://github.com/python-pillow/Pillow
+https://github.com/oaubert/python-vlc
+https://github.com/pyinstaller/pyinstaller

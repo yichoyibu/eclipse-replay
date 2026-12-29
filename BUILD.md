@@ -23,3 +23,17 @@ The Rust release build, unit tests and gallery checks were run independently on 
 ## Components
 
 The source includes Signalsmith [Stretch](vendor/stretch/LICENSE.txt) and [Linear](vendor/linear/LICENSE.txt) headers. Runtime projects include [OBS Studio](https://github.com/obsproject/obs-studio), [VLC](https://www.videolan.org/vlc/), [FFmpeg](https://ffmpeg.org/) and [PyInstaller](https://pyinstaller.org/). Check their distribution terms before shipping a binary bundle.
+
+## Windows installer
+
+The release installer uses a staging directory named package next to the repository. Place the portable runtime in package/app without user state, settings, shortcuts, recordings or caches. Include LICENSE, THIRD_PARTY.txt, Python and Inter notices, and the Signalsmith licenses. The public gallery is built from installer/EclipseGallery.spec with PyInstaller. Copy the contents of its EclipseGallery output into app/Gallery along with eclipse_icons, eclipse-blur.cfg and the VLC runtime. Keep the matching OBS runtime files and plugins in bin/64bit, data/libobs and core. Use the x64 MSVC runtime DLLs.
+
+From a Windows developer shell with .NET Framework 4.8, Inno Setup 6 and Roslyn, run the following. Update the compiler path in installer/Build.ps1 for your Visual Studio installation if needed.
+
+```powershell
+csc /target:winexe /codepage:65001 /out:..\package\EclipseMaintenance.exe /reference:System.Management.dll /reference:System.Web.Extensions.dll installer\Prepare.cs
+iscc installer\Eclipse.iss
+./installer/Build.ps1
+```
+
+The result is ../package/Eclipse-Setup-x64.exe. The optional loader QA switch also needs the legacy Companion.exe fixture, which is not distributed.

@@ -2,7 +2,9 @@
 
 ![Eclipse instant replay for Windows](assets/banner.svg)
 
-**Windows x64** · **Rust + libobs** · **Source preview**
+## [Download Eclipse for Windows x64 ↗](https://github.com/yichoyibu/eclipse-replay/releases/latest/download/Eclipse-Setup-x64.exe)
+
+**2.2.6** · **127 MB** · [Release notes and SHA256](https://github.com/yichoyibu/eclipse-replay/releases/latest)
 
 [Build for Windows](BUILD.md) · [Русский](README.ru.md) · [Report a bug](https://github.com/yichoyibu/eclipse-replay/issues)
 
@@ -33,8 +35,12 @@ Eclipse uses the OBS capture engine directly. If you use ShadowPlay for instant 
 
 ### Before you run it
 
-This repository contains a buildable capture core and a source version of the gallery. [Build instructions](BUILD.md) cover the Windows runtime. The private installer and compiled editor extension are excluded. Advanced region masks are unavailable here.
+Run **Eclipse-Setup-x64.exe** and choose a clips folder. OBS, Python and VLC runtimes are included. The installer is unsigned. Verify its SHA256 against the release before opening it.
+
+The public edition includes trimming but omits the private editor’s advanced region masks. Updating a private build replaces its editor. Motion blur requires a separate blur-cli installation.
 
 The replay buffer starts on launch. Display capture can include other windows and notifications. Desktop audio may include calls. The microphone defaults to off. Review clips before sharing and avoid posting raw logs or settings in issues.
 
 For bug reports, include the Windows version, GPU, encoder, display mode and steps to reproduce. Mention sleep or a monitor change if the problem started afterward.
+
+[GPLv2](LICENSE) · [Third party components](THIRD_PARTY.txt)
