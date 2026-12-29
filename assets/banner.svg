@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340">
+<defs>
+<radialGradient id="a"><stop stop-color="#f84569" stop-opacity=".38"/><stop offset="1" stop-color="#f84569" stop-opacity="0"/></radialGradient>
+<linearGradient id="r" x2=".45" y2="1"><stop stop-color="#ffd4ce"/><stop offset=".37" stop-color="#ff657f"/><stop offset="1" stop-color="#6f122c"/></linearGradient>
+<pattern id="t" width="16" height="26" patternUnits="userSpaceOnUse"><path d="M1 0v12" stroke="#51424b"/></pattern>
+</defs>
+<rect width="1200" height="340" rx="20" fill="#0c0b10"/>
+<circle cx="938" cy="165" r="340" fill="url(#a)"/>
+<circle cx="938" cy="165" r="126" fill="url(#r)"/>
+<circle cx="923" cy="151" r="121" fill="#0c0b10"/>
+<circle cx="938" cy="165" r="145" stroke="#ffacbe" stroke-opacity=".22" fill="none"/>
+<g font-family="Segoe UI,Arial,sans-serif"><text x="66" y="76" font-size="18" letter-spacing="5" fill="#ff8398">INSTANT REPLAY</text>
+<text x="60" y="184" font-size="112" font-weight="700" letter-spacing="-5" fill="#fffafa">Eclipse</text>
+<text x="68" y="240" font-size="27" fill="#cabfc8">Save the last minute of gameplay.</text>
+<rect x="68" y="286" width="530" height="14" fill="url(#t)"/><path d="M68 285H598" stroke="#ff7589" stroke-width="3"/><circle cx="598" cy="285" r="6" fill="white"/>
+<text x="622" y="292" font-size="18" fill="#fcb3c0">Alt + F10</text></g></svg>
