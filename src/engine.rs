@@ -9,6 +9,25 @@ use std::{
 };
 type P = *mut c_void;
 type S = *const i8;
+// Prefix of libobs 33 encoder_packet on Windows x64. Read timestamps only.
+#[repr(C)]
+struct PacketHead {
+    data:P,size:usize,pts:i64,dts:i64,num:i32,den:i32,kind:i32,key:u8,
+    dts_us:i64,sys_us:i64,
+}
+use std::sync::atomic::{AtomicUsize,AtomicI64,Ordering};
+static REPLAY_ID:AtomicUsize=AtomicUsize::new(0);
+static VIDEO_TS:AtomicI64=AtomicI64::new(0);
+unsafe extern "C" fn track_video(output:P,p:*const PacketHead,_:P,_:P){
+    if output as usize==REPLAY_ID.load(Ordering::Relaxed) && !p.is_null() && (*p).kind==1 {
+        VIDEO_TS.store((*p).sys_us,Ordering::Relaxed);
+    }
+}
+#[test]
+fn packet_timestamp_layout(){
+    assert_eq!(std::mem::offset_of!(PacketHead,sys_us),56);
+}
+
 #[repr(C)]
 struct Video {
     module: S,
@@ -85,6 +104,9 @@ extern "C" {
     fn obs_output_set_audio_encoder(o: P, e: P, i: usize);
     fn obs_output_start(o: P) -> bool;
     fn obs_output_stop(o: P);
+    fn obs_output_force_stop(o:P);
+    fn os_gettime_ns()->u64;
+    fn obs_output_add_packet_callback(o:P,cb:unsafe extern "C" fn(P,*const PacketHead,P,P),param:P);
     fn obs_output_active(o: P) -> bool;
     fn obs_output_get_last_error(o: P) -> S;
     fn obs_output_get_total_frames(o: P) -> i32;
@@ -487,7 +509,15 @@ impl Engine {
     }
     pub unsafe fn rebuild_replay(&mut self)->Result<(),String>{
         if self.pending.is_some() || self.recording(){return Err("Выход занят".into())}
-        stop(self.rb)?;
+        if self.active(){
+            // Normal stop waits for a future DTS and may never finish after suspend.
+            obs_output_force_stop(self.rb);
+            for _ in 0..50 {
+                if !self.active(){break}
+                sleep(Duration::from_millis(10));
+            }
+            if self.active(){return Err("Буфер ещё занят".into())}
+        }
         self.replay()
     }
     pub unsafe fn recording(&self) -> bool {
@@ -502,7 +532,15 @@ impl Engine {
             self.rb = nil()
         }
         self.rb=self.output("replay_buffer",json!({"directory":path(&self.dir),"extension":"mp4","format":"Eclipse Replay %CCYY-%MM-%DD %hh-%mm-%ss","allow_spaces":true,"max_time_sec":self.seconds,"max_size_mb":self.cfg["replay_mb"].as_u64().unwrap_or(2048).min(8192)}))?;
+        REPLAY_ID.store(self.rb as usize,Ordering::Relaxed);
+        VIDEO_TS.store(0,Ordering::Relaxed);
+        obs_output_add_packet_callback(self.rb,track_video,nil());
         start(self.rb)
+    }
+    pub unsafe fn packet_age(&self)->Option<i64>{
+        let ts=VIDEO_TS.load(Ordering::Relaxed);
+        if ts<=0 || !self.active(){return None}
+        Some(((os_gettime_ns()/1000) as i64-ts)/1000)
     }
     pub unsafe fn record(&mut self) -> Result<(), String> {
         if self.recording() {

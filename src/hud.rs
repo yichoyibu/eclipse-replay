@@ -1197,8 +1197,12 @@ pub unsafe fn run(engine: crate::engine::Engine, verify: bool) -> Result<()> {
                 }
                 WM_TIMER if msg.wParam.0 == 193 => {
                     let frames=app.e.replay_frames();
-                    if health.check(replay_wanted,app.e.pending.is_some() || app.e.recording(),frames){
-                        app.replay_event("stalled");
+                    let busy=app.e.pending.is_some() || app.e.recording();
+                    let stale=health.check(replay_wanted,busy,frames);
+                    let delayed=health.delay(replay_wanted && !busy,app.e.packet_age());
+                    if replay_wanted && !busy && (app.recovery_due || stale || delayed){
+                        app.recovery_due=false;
+                        app.replay_event(if stale {"no frames"}else if delayed {"late packets"}else{"recovery"});
                         match app.e.rebuild_replay(){
                             Ok(())=>{app.replay_event("restarted");app.note("Буфер повтора перезапущен");}
                             Err(e)=>{app.replay_event(&e);app.note("Ошибка буфера повтора");}
@@ -1220,10 +1224,9 @@ pub unsafe fn run(engine: crate::engine::Engine, verify: bool) -> Result<()> {
                 }
                 WM_TIMER if msg.wParam.0 == 92 => {
                     let _ = KillTimer(h, 92);
-                    if replay_wanted && !app.e.active() {
-                        if let Err(e) = app.e.replay() {
-                            app.note(&e)
-                        }
+                    if replay_wanted {
+                        app.replay_event("wake check");
+                        app.recovery_due=true;
                     }
                     continue;
                 }
@@ -1452,7 +1455,7 @@ pub unsafe fn run(engine: crate::engine::Engine, verify: bool) -> Result<()> {
                 Ok(true) => break,
                 Ok(false) => {
                     if cmd == "toggle" {
-                        replay_wanted = app.e.active();health=ReplayHealth::default();
+                        replay_wanted = app.e.active();app.recovery_due=false;health=ReplayHealth::default();
                     }
                 }
                 Err(e) => {
@@ -1596,8 +1599,13 @@ mod tests {
 
 
 #[derive(Default)]
-struct ReplayHealth { previous:Option<i32>, stale:u8, cooldown:u8 }
+struct ReplayHealth { previous:Option<i32>, stale:u8, cooldown:u8, late:u8 }
 impl ReplayHealth {
+    fn delay(&mut self,enabled:bool,age:Option<i64>)->bool {
+        if !enabled || age.is_some_and(|ms|ms<=5000){self.late=0;return false}
+        self.late=if self.late==252{241}else{self.late+1};
+        self.late==2 || (self.late>2 && self.late%12==0)
+    }
     // Five-second samples. Do not disturb a manual recording or a pending mux.
     fn check(&mut self,wanted:bool,busy:bool,frames:Option<i32>)->bool {
         if !wanted || busy {self.stale=0;self.previous=frames;return false}
@@ -1613,6 +1621,15 @@ impl ReplayHealth {
 #[test]
 fn replay_health_checks(){
     let mut h=ReplayHealth::default();
+    assert!(!h.delay(true,Some(6000)));
+    assert!(!h.delay(false,Some(6000)));
+    assert!(!h.delay(true,Some(6000)));
+    assert!(h.delay(true,Some(6500)));
+    assert!(!h.delay(true,Some(7200)));
+    assert!(!h.delay(true,Some(80)));
+    assert!(!h.delay(true,None));
+    assert!(h.delay(true,None));
+    assert!(!h.delay(true,Some(90)));
     for i in 0..50{assert!(!h.check(true,false,Some(i)))}
     for _ in 0..2{assert!(!h.check(true,false,Some(49)))}
     assert!(h.check(true,false,Some(49)));
@@ -1620,4 +1637,3 @@ fn replay_health_checks(){
     for _ in 0..20{assert!(!h.check(false,false,None));assert!(!h.check(true,true,None))}
     assert!(!h.check(true,false,None));assert!(!h.check(true,false,None));assert!(h.check(true,false,None));
 }
-

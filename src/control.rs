@@ -20,14 +20,20 @@ struct SaveWatch {
     shown_at:u64,
     check_at: u64,
     bytes: u64,
+    queued:Option<String>,
 }
 impl SaveWatch {
     fn stalled(&mut self, elapsed: u64, bytes: u64) -> bool {
-        if elapsed < self.check_at { return false; }
-        if bytes <= self.bytes { return true; }
-        self.bytes = bytes;
-        self.check_at = elapsed + 60;
-        false
+        if bytes>self.bytes {
+            self.bytes=bytes;
+            self.check_at=elapsed+60;
+        }
+        elapsed>=self.check_at
+    }
+    fn enqueue(&mut self,group:&str,age_ms:u128)->bool{
+        if age_ms<1000 || self.queued.is_some(){return false}
+        self.queued=Some(group.to_owned());
+        true
     }
 }
 #[test]
@@ -40,8 +46,22 @@ fn long_replay_is_not_abandoned_while_growing() {
     assert!(watch.stalled(180, 6_000_000_000));
     assert!(SaveWatch::default().stalled(60, 0));
 }
+#[test]
+fn burst_and_slow_disk(){
+    let mut w=SaveWatch{check_at:60,..Default::default()};
+    assert!(!w.enqueue("Game",100));
+    assert!(w.enqueue("Game",1200));
+    assert!(!w.enqueue("Other",2200));
+    assert_eq!(w.queued.take().as_deref(),Some("Game"));
+    assert!(!w.stalled(59,1));
+    assert!(!w.stalled(60,1));
+    assert!(!w.stalled(118,2));
+    assert!(!w.stalled(177,0));
+    assert!(w.stalled(178,2));
+}
 pub struct Control {
     save_watch: SaveWatch,
+    pub recovery_due:bool,
     pub toast: Option<toast::Toast>,
     pub e: Engine,
     ni: NOTIFYICONDATAW,
@@ -308,6 +328,7 @@ impl Control {
             wake: HANDLE::default(),
             gallery: None,
             save_watch: SaveWatch::default(),
+            recovery_due:false,
         };
         if !verify {
             if !Shell_NotifyIconW(NIM_ADD, &app.ni).as_bool() {
@@ -373,12 +394,14 @@ impl Control {
         let append=std::fs::metadata(&path).is_ok_and(|m|m.len()<131072);
         if let Ok(mut f)=std::fs::OpenOptions::new().create(true).write(true).truncate(!append).append(append).open(path){
             let t=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
-            let _=writeln!(f,"{t} {event} frames={:?}",self.e.replay_frames());
+            let _=writeln!(f,"{t} {event} frames={:?} packet_age_ms={:?}",self.e.replay_frames(),self.e.packet_age());
         }
     }
     pub unsafe fn poll(&mut self) {
         if let Some(start) = self.e.pending {
-            let done = if let Some(path) = self.e.saved() {
+            let saved=self.e.saved();
+            let success=saved.is_some();
+            let done = if let Some(path) = saved {
                 // Wake only an already-open gallery. Never launch it just to index a file.
                 use windows::Win32::System::Threading::{OpenEventW,SetEvent,EVENT_MODIFY_STATE};
                 let channel=HSTRING::from(format!(r"Local\EclipseSaved{}",std::process::id()));
@@ -393,19 +416,28 @@ impl Control {
                 true
             } else {
                 let elapsed = start.elapsed().as_secs();
-                if elapsed>self.save_watch.shown_at && !self.save_watch.hidden && self.e.cfg["notify_enabled"]!=false {
-                    self.save_watch.shown_at=elapsed;
+                if elapsed<=self.save_watch.shown_at{return}
+                self.save_watch.shown_at=elapsed;
+                let bytes=self.e.replay_bytes(start);
+                if !self.save_watch.hidden && self.e.cfg["notify_enabled"]!=false {
                     if self.toast.is_none(){self.note("Сохраняю повтор…");}
                     if let Some(t)=self.toast.as_mut().filter(|t|t.saving){
-                        t.progress(elapsed,self.e.replay_bytes(start));
+                        t.progress(elapsed,bytes);
                     }
                 }
-                // OBS publishes the final path only when muxing completes. Large
-                // buffers can easily take several minutes on a busy HDD.
-                if elapsed >= self.save_watch.check_at &&
-                    self.save_watch.stalled(elapsed, self.e.replay_bytes(start)) {
-                    self.replay_event("save timeout");
-                    self.note("Повтор не сохранён. Проверь диск");
+                // A slow mux may run for minutes. Measure inactivity since the last increase.
+                if self.save_watch.stalled(elapsed,bytes) {
+                    if !self.e.dir.is_dir(){
+                        self.replay_event("destination unavailable");
+                        self.note("Папка клипов недоступна");
+                    } else if self.save_watch.bytes==0 {
+                        self.replay_event("save timeout: no output");
+                        self.recovery_due=true;
+                        self.note("Повтор не сохранён. Нет данных от OBS");
+                    } else {
+                        self.replay_event("save timeout: file stopped growing");
+                        self.note("Сохранение повтора остановилось");
+                    }
                     true
                 } else {
                     false
@@ -414,6 +446,17 @@ impl Control {
             if done {
                 self.e.pending = None;
                 let _ = KillTimer(self.hwnd, SAVE_TIMER);
+                if let Some(group)=self.save_watch.queued.take(){
+                    if success {
+                        let old=std::mem::replace(&mut self.group,group);
+                        let result=self.act("save");
+                        self.group=old;
+                        if let Err(e)=result{self.note(&e)}
+                    }else{
+                        self.replay_event("queue cancelled after failure");
+                        self.note("Оба повтора не подтверждены");
+                    }
+                }
             }
         }
     }
@@ -533,14 +576,20 @@ impl Control {
                 })
             }
             "save" => {
-                if self.e.pending.is_some() {
+                if let Some(start)=self.e.pending {
                     self.save_watch.hidden=false;
-                    self.note("Сохраняю повтор…");
+                    if self.save_watch.enqueue(&self.group,start.elapsed().as_millis()){
+                        self.replay_event("queued");
+                        self.note("Следующий повтор в очереди");
+                    }else if self.save_watch.queued.is_some(){
+                        self.note("Повтор уже в очереди");
+                    }else{self.note("Сохраняю повтор…");}
                     return Ok(false);
                 }
                 self.e.name = self.group.clone();
                 self.replay_event("save");
                 if let Err(e)=self.e.save(){self.replay_event(&e);return Err(e)}
+                self.recovery_due=false;
                 self.save_watch = SaveWatch { check_at: 60, ..Default::default() };
                 self.note("Сохраняю повтор…");
                 SetTimer(self.hwnd, SAVE_TIMER, 150, None);

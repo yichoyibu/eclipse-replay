@@ -3,7 +3,7 @@ $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot\..").Path
 $csc="C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\Roslyn\csc.exe"
 if(!(Test-Path $csc)){throw 'Roslyn missing'}
-if(!$Payload){$Payload="$root\..\package\Eclipse-Setup-2.2.6-x64.exe"}
+if(!$Payload){$Payload="$root\..\package\Eclipse-Setup-2.2.7-x64.exe"}
 if(!$Output){$Output="$root\..\package\Eclipse-Setup-x64.exe"}
 Push-Location $PSScriptRoot
 try{

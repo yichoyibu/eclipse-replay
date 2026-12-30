@@ -53,6 +53,16 @@ fn run(base: &Path, test: bool) -> std::result::Result<(), String> {
             sleep(Duration::from_secs(2));
             e.stop_record()?;
             let output = e.saved().ok_or("Replay missing")?;
+            if std::env::args().any(|a|a=="--recovery-test"){
+                e.rebuild_replay()?;
+                sleep(Duration::from_secs(3));
+                if !e.packet_age().is_some_and(|age|age.abs()<5000){return Err("No fresh packets after recovery".into())}
+                e.save()?;
+                if e.rebuild_replay().is_ok(){return Err("Recovery ran while saving".into())}
+                sleep(Duration::from_secs(2));
+                let second=e.saved().ok_or("Second replay missing")?;
+                if second==output || !second.is_file(){return Err("Second replay invalid".into())}
+            }
             std::fs::write(
                 base.join("test-result.txt"),
                 format!("{} {}", output.display(), e.stats()),

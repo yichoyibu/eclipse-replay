@@ -4,7 +4,7 @@
 
 ## [Download Eclipse for Windows x64 ↗](https://github.com/yichoyibu/eclipse-replay/releases/latest/download/Eclipse-Setup-x64.exe)
 
-**2.2.6** · **127 MB** · [Release notes and SHA256](https://github.com/yichoyibu/eclipse-replay/releases/latest)
+**2.2.7** · **127 MB** · [Release notes and SHA256](https://github.com/yichoyibu/eclipse-replay/releases/latest)
 
 [Build for Windows](BUILD.md) · [Русский](README.ru.md) · [Report a bug](https://github.com/yichoyibu/eclipse-replay/issues)
 
@@ -31,7 +31,11 @@ Eclipse uses the OBS capture engine directly. If you use ShadowPlay for instant 
 * **Replay buffer.** Start with 60 seconds and a 2 GB memory limit. Fast scenes can shorten a clip when the buffer fills.
 * **Recording.** Choose the destination, frame rate and supported encoder. Hardware support varies by GPU and driver.
 * **Gallery.** Browse by application, sort by date or size, zoom into playback and trim a copy.
-* **Recovery.** Eclipse monitors frame progress and attempts to restart a stalled buffer when recording and saving are idle.
+* **Recovery.** Eclipse checks packet timestamps as well as frame counts. After Windows wakes, it rebuilds the buffer once recording and saving are idle. Allow time for new footage to accumulate.
+
+### Saving two moments
+
+During a slow save, press Alt + F10 again after one second to queue one more replay. The queued save uses the buffer when it starts. A short buffer may lose the earlier moment before the disk catches up.
 
 ### Before you run it
 

@@ -195,7 +195,7 @@ internal class SetupWindow : Form
 
     public SetupWindow()
 	{
-		Text = "Eclipse+ 2.2.6";
+		Text = "Eclipse+ 2.2.7";
 		base.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 		base.FormBorderStyle = FormBorderStyle.None;
 		base.AutoScaleMode=AutoScaleMode.None;
@@ -219,7 +219,7 @@ internal class SetupWindow : Form
             graphics.FillRectangle(Brushes.Black,0,0,594,60);
             using(var badge=Art("Badge"))graphics.DrawImage(badge,20,13,34,34);
             using(var logo=Art("Wordmark"))graphics.DrawImage(logo,new Rectangle(199,1,196,58),196,290,196,58,GraphicsUnit.Pixel);
-            Write(graphics,"2.2.6",61,22,13,dim);
+            Write(graphics,"2.2.7",61,22,13,dim);
             Write(graphics,Plus.Missing()?"Установка":"Обновление",33,69,22,Color.White,true);
             using var pen = new Pen(Color.FromArgb(43,42,48));
             foreach(int y in new[]{338,391,451}) graphics.DrawLine(pen,36,y,558,y);
