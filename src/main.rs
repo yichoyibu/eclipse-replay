@@ -73,7 +73,21 @@ fn run(base: &Path, test: bool) -> std::result::Result<(), String> {
         hud::run(e, test).map_err(|e| e.to_string())
     }
 }
+fn wait_for_previous_capture()->bool {
+    let Some(pid)=std::env::args().nth(1).and_then(|a|a.strip_prefix("--after-wake=")?.parse::<u32>().ok()) else{return true};
+    if pid==std::process::id(){return false}
+    unsafe {
+        if let Ok(old)=OpenProcess(PROCESS_SYNCHRONIZE,false,pid){
+            let done=WaitForSingleObject(old,30000)==WAIT_OBJECT_0;
+            let _=CloseHandle(old);
+            if !done{return false}
+        }
+    }
+    std::thread::sleep(std::time::Duration::from_secs(2));
+    true
+}
 fn main() {
+    if !wait_for_previous_capture(){return}
     let exe = std::env::current_exe().unwrap();
     let bin = exe.parent().unwrap();
     std::env::set_current_dir(bin).unwrap();

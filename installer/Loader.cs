@@ -12,8 +12,8 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 
-[assembly: AssemblyVersion("2.2.7.0")]
-[assembly: AssemblyFileVersion("2.2.7.0")]
+[assembly: AssemblyVersion("2.2.8.0")]
+[assembly: AssemblyFileVersion("2.2.8.0")]
 [assembly: AssemblyProduct("Eclipse+")]
 [assembly: AssemblyDescription("Установка Eclipse+")]
 [assembly: AssemblyTitle("Eclipse+ Setup")]

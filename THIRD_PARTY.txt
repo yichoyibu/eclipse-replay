@@ -1,7 +1,7 @@
 Eclipse public Windows edition
 Copyright 2026 Eclipse contributors
 Eclipse code is licensed under GNU GPL version 2. See LICENSE.
-Source and build scripts: https://github.com/yichoyibu/eclipse-replay/tree/v2.2.7
+Source and build scripts: https://github.com/yichoyibu/eclipse-replay/tree/v2.2.8
 This program comes without warranty. Third party works retain their own licenses.
 
 OBS Studio 33.0.3 (libobs and plugins), GPLv2

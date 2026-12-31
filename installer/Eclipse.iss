@@ -19,13 +19,13 @@ Compression=zip/1
 #else
 AppId=Eclipse.Capture.Desktop.2
 OutputDir=..\..\package
-OutputBaseFilename=Eclipse-Setup-2.2.7-x64
+OutputBaseFilename=Eclipse-Setup-2.2.8-x64
 Compression=lzma2/fast
 #endif
 AppName=Eclipse
-AppVersion=2.2.7
+AppVersion=2.2.8
 AppPublisher=Eclipse
-VersionInfoVersion=2.2.7.0
+VersionInfoVersion=2.2.8.0
 VersionInfoProductName=Eclipse
 DefaultDirName={#Target}
 DisableDirPage=yes
@@ -53,7 +53,7 @@ LanguageDetectionMethod=none
 [Languages]
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 [Messages]
-WelcomeLabel1=Eclipse 2.2.7
+WelcomeLabel1=Eclipse 2.2.8
 WelcomeLabel2=Установка или обновление для текущего пользователя Windows.%n%nЗапись, галерея, Blur и экспорт уже входят в комплект. После запуска Eclipse хранит в памяти последние секунды экрана и общего звука. При первой установке микрофон выключен.%n%nПри обновлении сохранятся клипы и личные настройки. Закройте запись и сохраните нужный повтор до начала установки.
 FinishedLabel=Eclipse готов к работе.%n%nAlt + Z    Панель управления%nAlt + F10    Сохранить повтор%nAlt + F9    Начать или остановить запись
 [Tasks]

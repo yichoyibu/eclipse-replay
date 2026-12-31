@@ -982,6 +982,9 @@ pub unsafe fn run(engine: crate::engine::Engine, verify: bool) -> Result<()> {
     let mut pressed = 0;
     let mut replay_wanted = app.e.active();
     let mut health=ReplayHealth::default();
+    let mut waking=false;
+    let mut wake_pending=false;
+    let mut last_wake:Option<Instant>=None;
     SetTimer(h, 89, 10000, None);
     if !verify {
         SetTimer(h, 111, 2700, None);
@@ -1196,6 +1199,7 @@ pub unsafe fn run(engine: crate::engine::Engine, verify: bool) -> Result<()> {
                     continue;
                 }
                 WM_TIMER if msg.wParam.0 == 193 => {
+                    if waking || wake_pending {continue}
                     let frames=app.e.replay_frames();
                     let busy=app.e.pending.is_some() || app.e.recording();
                     let stale=health.check(replay_wanted,busy,frames);
@@ -1217,6 +1221,9 @@ pub unsafe fn run(engine: crate::engine::Engine, verify: bool) -> Result<()> {
                 WM_TIMER if msg.wParam.0 == 991 && verify => break,
                 m if m == restart => app.readd(),
                 m if m == WM_APP + 91 => {
+                    if verify || waking || wake_pending || last_wake.is_some_and(|t|t.elapsed().as_secs()<30){continue}
+                    last_wake=Some(Instant::now());
+                    waking=true;
                     app.replay_event("resume");
                     health=ReplayHealth::default();
                     SetTimer(h, 92, 3500, None);
@@ -1224,9 +1231,30 @@ pub unsafe fn run(engine: crate::engine::Engine, verify: bool) -> Result<()> {
                 }
                 WM_TIMER if msg.wParam.0 == 92 => {
                     let _ = KillTimer(h, 92);
-                    if replay_wanted {
-                        app.replay_event("wake check");
-                        app.recovery_due=true;
+                    if !waking && !wake_pending {continue}
+                    waking=false;
+                    let busy=app.e.pending.is_some() || app.e.recording() || app.e.base.join("active-recording.txt").is_file();
+                    match wake_action(replay_wanted,busy,app.e.packet_age(),wake_pending){
+                        WakeAction::Wait=>{
+                            wake_pending=true;
+                            SetTimer(h,92,2000,None);
+                        }
+                        WakeAction::Keep=>{
+                            wake_pending=false;
+                            app.replay_event("wake: no restart needed");
+                        }
+                        WakeAction::Restart=>{
+                            wake_pending=false;
+                            let result=std::env::current_exe().and_then(|exe|std::process::Command::new(exe)
+                                .arg(format!("--after-wake={}",std::process::id())).spawn());
+                            match result{
+                                Ok(_)=>{
+                                    app.replay_event("wake: restarting capture process");
+                                    break;
+                                }
+                                Err(e)=>{app.replay_event(&format!("wake launch failed {e}"));app.note("Перезапусти Eclipse");}
+                            }
+                        }
                     }
                     continue;
                 }
@@ -1636,4 +1664,23 @@ fn replay_health_checks(){
     for _ in 0..9{assert!(!h.check(true,false,None))}
     for _ in 0..20{assert!(!h.check(false,false,None));assert!(!h.check(true,true,None))}
     assert!(!h.check(true,false,None));assert!(!h.check(true,false,None));assert!(h.check(true,false,None));
+}
+
+#[derive(Debug,PartialEq)]
+enum WakeAction {Keep,Wait,Restart}
+fn wake_action(wanted:bool,busy:bool,age:Option<i64>,deferred:bool)->WakeAction{
+    if !wanted{return WakeAction::Keep}
+    if busy{return WakeAction::Wait}
+    if !deferred && age.is_some_and(|ms|(-500..=2000).contains(&ms)){return WakeAction::Keep}
+    WakeAction::Restart
+}
+#[test]
+fn wake_does_not_interrupt_capture(){
+    use WakeAction::*;
+    assert_eq!(wake_action(true,false,Some(49785071),false),Restart);
+    assert_eq!(wake_action(true,false,None,false),Restart);
+    assert_eq!(wake_action(false,false,None,false),Keep);
+    assert_eq!(wake_action(true,true,None,false),Wait);
+    assert_eq!(wake_action(true,false,Some(100),false),Keep);
+    assert_eq!(wake_action(true,false,None,true),Restart);
 }
